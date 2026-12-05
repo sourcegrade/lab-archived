@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { DomainEntity, InMemoryRepository, Repository } from './in-memory.repository';
 import { PrismaDelegate, PrismaRepository } from './prisma.repository';
 
-export type ModelName = 'user' | 'term' | 'course' | 'assignment' | 'submission';
+export type ModelName = 'user' | 'term' | 'course' | 'assignment' | 'submission' | 'gradingRun';
 
 /**
  * Hands out repositories: Prisma/Postgres when DATABASE_URL is set, in-memory otherwise
@@ -11,7 +11,14 @@ export type ModelName = 'user' | 'term' | 'course' | 'assignment' | 'submission'
  */
 @Injectable()
 export class RepositoryFactory implements OnModuleInit, OnModuleDestroy {
-  private readonly prisma = process.env.DATABASE_URL ? new PrismaClient() : undefined;
+  private prisma? = process.env.DATABASE_URL ? new PrismaClient() : undefined;
+
+  /** Always in-memory, regardless of DATABASE_URL (unit tests). */
+  static inMemory(): RepositoryFactory {
+    const factory = new RepositoryFactory();
+    factory.prisma = undefined;
+    return factory;
+  }
 
   get usesDatabase(): boolean {
     return !!this.prisma;

@@ -20,7 +20,7 @@ export class GradingService {
   ) {}
 
   async enqueue(input: EnqueueGradingInput): Promise<GradingRun> {
-    const run = this.runs.createQueued(input.submissionId);
+    const run = await this.runs.createQueued(input.submissionId);
     await this.queue.add(
       GRADE_SUBMISSION_JOB,
       {

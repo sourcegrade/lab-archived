@@ -1,7 +1,7 @@
 import { RepositoryFactory } from '../common/persistence.module';
 import { TermsService } from './terms.service';
 
-const newService = () => new TermsService(new RepositoryFactory());
+const newService = () => new TermsService(RepositoryFactory.inMemory());
 
 describe('TermsService', () => {
   it('matches All, Current, name and id', async () => {

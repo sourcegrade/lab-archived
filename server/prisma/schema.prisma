@@ -60,4 +60,21 @@ model Submission {
   uploaded     DateTime
   size         Int
   content      Bytes
+  gradingRuns  GradingRun[]
+}
+
+model GradingRun {
+  id                String     @id @default(uuid()) @db.Uuid
+  createdUtc        DateTime   @default(now())
+  submissionId      String     @db.Uuid
+  submission        Submission @relation(fields: [submissionId], references: [id])
+  status            String
+  attempts          Int        @default(0)
+  runtimeMs         Int?
+  error             String?
+  minPoints         Int?
+  maxPoints         Int?
+  achievedMinPoints Int?
+  achievedMaxPoints Int?
+  gradedRubric      Json?
 }

@@ -77,13 +77,12 @@ export class SubmissionsService {
   }
 
   async findByAssignment(assignmentId: string, status: SubmissionStatus = 'ALL'): Promise<Submission[]> {
-    return (await this.repo.findAll({ assignmentId }))
-      .map(withoutContent)
-      .filter((s) => {
-        if (status === 'ALL') return true;
-        const graded = this.runs.lastForSubmission(s.id)?.status === 'graded';
-        return status === 'GRADED' ? graded : !graded;
-      });
+    const submissions = (await this.repo.findAll({ assignmentId })).map(withoutContent);
+    if (status === 'ALL') return submissions;
+    const graded = await Promise.all(
+      submissions.map(async (s) => (await this.runs.lastForSubmission(s.id))?.status === 'graded'),
+    );
+    return submissions.filter((_, i) => (status === 'GRADED' ? graded[i] : !graded[i]));
   }
 
   async findByUserAndAssignment(userId: string, assignmentId: string): Promise<Submission[]> {

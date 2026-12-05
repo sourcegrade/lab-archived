@@ -21,7 +21,7 @@ export class SubmissionsController {
 
   @Get(':id')
   async get(@Param('id') id: string) {
-    return { ...(await this.submissions.get(id)), lastGradingRun: this.runs.lastForSubmission(id) ?? null };
+    return { ...(await this.submissions.get(id)), lastGradingRun: (await this.runs.lastForSubmission(id)) ?? null };
   }
 
   @Get(':id/grading-runs')

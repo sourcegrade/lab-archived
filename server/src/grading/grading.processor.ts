@@ -20,17 +20,17 @@ export class GradingProcessor extends WorkerHost {
 
   async process(job: Job<GradingJobData>): Promise<void> {
     const { gradingRunId } = job.data;
-    this.runs.markRunning(gradingRunId);
+    await this.runs.markRunning(gradingRunId);
     const runner = this.pool.acquire(job.data.requirements);
     const started = Date.now();
     try {
       const result = await this.grader.grade(job.data, runner);
-      this.runs.complete(gradingRunId, result, Date.now() - started);
+      await this.runs.complete(gradingRunId, result, Date.now() - started);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       this.logger.warn(`Grading run ${gradingRunId} failed (final=${final}): ${message}`);
-      this.runs.fail(gradingRunId, message, final);
+      await this.runs.fail(gradingRunId, message, final);
       throw e;
     } finally {
       this.pool.release(runner);
