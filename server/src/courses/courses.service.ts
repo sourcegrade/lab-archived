@@ -1,3 +1,4 @@
+import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
 import { TermsService } from '../terms/terms.service';
@@ -10,10 +11,19 @@ export interface Course extends DomainEntity {
   description: string;
 }
 
-export interface CreateCourseDto {
-  ownerId: string;
-  termId: string;
-  name: string;
+export class CreateCourseDto {
+  @IsUUID()
+  ownerId!: string;
+
+  @IsUUID()
+  termId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
 }
 

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { validationPipe } from '../common/validation';
 import { AppModule } from '../app.module';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { CoursesService } from '../courses/courses.service';
@@ -16,6 +17,7 @@ describeRedis('grading through BullMQ + Redis', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(validationPipe());
     await app.init();
   });
 

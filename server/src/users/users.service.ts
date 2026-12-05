@@ -1,3 +1,4 @@
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
 
@@ -7,9 +8,17 @@ export interface User extends DomainEntity {
   displayname: string;
 }
 
-export interface CreateUserDto {
-  email: string;
-  username: string;
+export class CreateUserDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  username!: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
   displayname?: string;
 }
 

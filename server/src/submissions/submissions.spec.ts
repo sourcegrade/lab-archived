@@ -2,6 +2,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { validationPipe } from '../common/validation';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { CoursesService } from '../courses/courses.service';
 import { GRADING_QUEUE } from '../grading/grading.constants';
@@ -33,6 +34,7 @@ describe('Submissions + grading queue (HTTP)', () => {
       .useFactory({ factory: () => ({}) })
       .compile();
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(validationPipe());
     await app.init();
   });
 
@@ -74,6 +76,14 @@ describe('Submissions + grading queue (HTTP)', () => {
       .query({ assignmentId: assignment.id, status: 'PENDING_GRADE' })
       .expect(200);
     expect(pending.body).toHaveLength(1);
+  });
+
+  it('rejects invalid bodies with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/submissions')
+      .send({ assignmentId: 'not-a-uuid', submitterId: 'x', contentBase64: '!!', extra: true })
+      .expect(400);
+    await request(app.getHttpServer()).post('/users').send({ email: 'nope', username: '' }).expect(400);
   });
 
   it('rejects submissions after the deadline', async () => {

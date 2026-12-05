@@ -1,3 +1,4 @@
+import { IsBase64, IsNotEmpty, IsUUID } from 'class-validator';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
@@ -12,11 +13,17 @@ export interface Submission extends DomainEntity {
   size: number;
 }
 
-export interface CreateSubmissionDto {
-  assignmentId: string;
-  submitterId: string;
+export class CreateSubmissionDto {
+  @IsUUID()
+  assignmentId!: string;
+
+  @IsUUID()
+  submitterId!: string;
+
   /** Submission archive, base64 encoded. */
-  contentBase64: string;
+  @IsBase64()
+  @IsNotEmpty()
+  contentBase64!: string;
 }
 
 export type SubmissionStatus = 'ALL' | 'PENDING_GRADE' | 'GRADED';

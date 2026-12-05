@@ -1,3 +1,4 @@
+import { IsArray, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
 import { CoursesService } from '../courses/courses.service';
@@ -11,11 +12,24 @@ export interface Assignment extends DomainEntity {
   requirements: string[];
 }
 
-export interface CreateAssignmentDto {
-  courseId: string;
-  name: string;
+export class CreateAssignmentDto {
+  @IsUUID()
+  courseId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
-  submissionDeadlineUtc: string;
+
+  @IsISO8601()
+  submissionDeadlineUtc!: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   requirements?: string[];
 }
 

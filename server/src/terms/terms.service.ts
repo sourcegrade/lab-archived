@@ -1,3 +1,4 @@
+import { IsISO8601, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
 
@@ -7,9 +8,16 @@ export interface Term extends DomainEntity {
   end?: Date;
 }
 
-export interface CreateTermDto {
-  name: string;
-  start: string;
+export class CreateTermDto {
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @IsISO8601()
+  start!: string;
+
+  @IsOptional()
+  @IsISO8601()
   end?: string;
 }
 
