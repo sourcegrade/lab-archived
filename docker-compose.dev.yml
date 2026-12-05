@@ -2,6 +2,7 @@
 
 volumes:
   postgres-data:
+  redis-data:
 
 services:
   db:
@@ -20,3 +21,12 @@ services:
     restart: always
     ports:
       - 5433:8080
+
+  # BullMQ backend for the NestJS server (server/)
+  redis:
+    image: docker.io/library/redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
