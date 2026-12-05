@@ -4,6 +4,7 @@ import { GradingService } from './grading.service';
 
 function setup() {
   const jobs = new Map<string, unknown>();
+  const locks = new Set<string>();
   let failAdds = 0;
   const queue = {
     add: jest.fn(async (_name: string, data: unknown, opts: { jobId: string }) => {
@@ -12,6 +13,13 @@ function setup() {
       return { id: opts.jobId };
     }),
     getJob: jest.fn(async (id: string) => jobs.get(id)),
+    client: Promise.resolve({
+      set: jest.fn(async (key: string, _v: string, _px: string, _ms: number, _nx: string) => {
+        if (locks.has(key)) return null;
+        locks.add(key);
+        return 'OK';
+      }),
+    }),
   };
   const runs = new GradingRunsService(RepositoryFactory.inMemory());
   const grading = new GradingService(queue as any, runs);
@@ -45,6 +53,12 @@ describe('GradingService', () => {
     // Job exists now: nothing to do.
     expect(await grading.reconcile(later())).toBe(0);
     expect(queue.add).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconciles only in the process holding the leader lock', async () => {
+    const { grading } = setup();
+    expect(await grading.reconcileIfLeader()).toBe(0); // got the lock, nothing to do
+    expect(await grading.reconcileIfLeader()).toBeUndefined(); // lock held: skipped
   });
 
   it('ignores runs that are no longer queued', async () => {

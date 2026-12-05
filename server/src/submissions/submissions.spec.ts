@@ -6,7 +6,6 @@ import { validationPipe } from '../common/validation';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { CoursesService } from '../courses/courses.service';
 import { GRADING_QUEUE } from '../grading/grading.constants';
-import { GradingProcessor } from '../grading/grading.processor';
 import { SubmissionsModule } from './submissions.module';
 import { PersistenceModule } from '../common/persistence.module';
 import { TermsService } from '../terms/terms.service';
@@ -32,8 +31,6 @@ describe('Submissions + grading queue (HTTP)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [PersistenceModule, SubmissionsModule] })
       .overrideProvider(getQueueToken(GRADING_QUEUE))
       .useValue(fakeQueue)
-      .overrideProvider(GradingProcessor)
-      .useFactory({ factory: () => ({}) })
       .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(validationPipe());

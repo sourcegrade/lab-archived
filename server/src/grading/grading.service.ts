@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
+import { randomUUID } from 'node:crypto';
 import { GRADE_SUBMISSION_JOB, GRADING_ATTEMPTS, GRADING_QUEUE, GradingJobData } from './grading.constants';
 import { GradingRun, GradingRunsService } from './grading-runs.service';
 
@@ -14,6 +15,7 @@ export interface EnqueueGradingInput {
 
 /** Interval of the reconcile loop and minimum age of a queued run before it is re-added. */
 export const RECONCILE_INTERVAL_MS = Number(process.env.GRADING_RECONCILE_MS ?? 60_000);
+export const RECONCILE_LOCK_KEY = 'yougrade:grading:reconcile-lock';
 export const RECONCILE_MIN_AGE_MS = Number(process.env.GRADING_RECONCILE_MIN_AGE_MS ?? 30_000);
 
 @Injectable()
@@ -76,12 +78,27 @@ export class GradingService implements OnApplicationBootstrap, OnModuleDestroy {
     return readded;
   }
 
+  /**
+   * Leader lock in Redis (SET NX PX): only the process holding the lock reconciles in this
+   * interval, so several API replicas do not re-add jobs concurrently.
+   */
+  async reconcileIfLeader(): Promise<number | undefined> {
+    const client = await this.queue.client;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const acquired = await (client as any).set(RECONCILE_LOCK_KEY, this.instanceId, 'PX', Math.max(RECONCILE_INTERVAL_MS - 1000, 1000), 'NX');
+    if (acquired !== 'OK') return undefined;
+    return this.reconcile();
+  }
+
+  private readonly instanceId = randomUUID();
+
   /** Set by the submissions module (avoids a circular module import). */
   resolveJobData?: (submissionId: string) => Promise<{ assignmentId: string; requirements: string[] } | undefined>;
 
   onApplicationBootstrap() {
     if (RECONCILE_INTERVAL_MS <= 0) return;
-    const tick = () => this.reconcile().catch((e) => this.logger.warn(`Reconcile failed: ${e?.message ?? e}`));
+    const tick = () =>
+      this.reconcileIfLeader().catch((e) => this.logger.warn(`Reconcile failed: ${e?.message ?? e}`));
     void tick();
     this.timer = setInterval(tick, RECONCILE_INTERVAL_MS);
     this.timer.unref();
