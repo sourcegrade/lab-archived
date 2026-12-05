@@ -11,7 +11,7 @@ const result = { minPoints: 0, maxPoints: 10, achievedMinPoints: 7, achievedMaxP
 async function setup(grader: Grader) {
   const runs = new GradingRunsService(RepositoryFactory.inMemory());
   const pool = new RunnerPoolService(2);
-  const processor = new GradingProcessor(runs, pool, grader);
+  const processor = new GradingProcessor(runs, pool, grader, 50);
   const run = await runs.createQueued('sub-1');
   const job = (attemptsMade: number) =>
     ({
@@ -30,6 +30,30 @@ describe('GradingProcessor', () => {
     expect(pool.snapshot().every((r) => !r.busy)).toBe(true);
   });
 
+  it('does not grade an already graded run again (stalled re-run)', async () => {
+    const grade = jest.fn(async () => result);
+    const { runs, processor, run, job } = await setup({ grade });
+    await processor.process(job(0));
+    await processor.process(job(0));
+    expect(grade).toHaveBeenCalledTimes(1);
+    expect(await runs.get(run.id)).toMatchObject({ status: 'graded', attempts: 1 });
+  });
+
+  it('times out a hanging grader and frees the runner', async () => {
+    const { runs, pool, processor, run, job } = await setup({ grade: () => new Promise(() => {}) });
+    await expect(processor.process(job(2))).rejects.toThrow('timed out');
+    expect(await runs.get(run.id)).toMatchObject({ status: 'failed' });
+    expect(pool.snapshot().every((r) => !r.busy)).toBe(true);
+  });
+
+  it('fails the run when no runner can be acquired', async () => {
+    const { runs, pool, processor, run, job } = await setup({ grade: async () => result });
+    pool.acquire(['X']);
+    pool.acquire(['Y']);
+    await expect(processor.process(job(2))).rejects.toThrow();
+    expect(await runs.get(run.id)).toMatchObject({ status: 'failed' });
+  });
+
   it('requeues on a retryable failure and fails on the last attempt', async () => {
     const { runs, pool, processor, run, job } = await setup({
       grade: async () => {
@@ -39,7 +63,7 @@ describe('GradingProcessor', () => {
     await expect(processor.process(job(0))).rejects.toThrow('boom');
     expect(await runs.get(run.id)).toMatchObject({ status: 'queued', error: 'boom' });
     await expect(processor.process(job(2))).rejects.toThrow('boom');
-    expect(await runs.get(run.id)).toMatchObject({ status: 'failed', attempts: 2 });
+    expect(await runs.get(run.id)).toMatchObject({ status: 'failed', attempts: 3 });
     expect(pool.snapshot().every((r) => !r.busy)).toBe(true);
   });
 });

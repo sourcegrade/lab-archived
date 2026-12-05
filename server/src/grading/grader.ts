@@ -7,7 +7,7 @@ export const GRADER = Symbol('GRADER');
 
 /** Executes one grading job on a runner. Replace with the real (Docker/Kubernetes) runner integration. */
 export interface Grader {
-  grade(job: GradingJobData, runner: Runner): Promise<GradingResult>;
+  grade(job: GradingJobData, runner: Runner, signal?: AbortSignal): Promise<GradingResult>;
 }
 
 /**

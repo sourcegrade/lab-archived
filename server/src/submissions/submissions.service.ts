@@ -1,5 +1,5 @@
 import { IsBase64, IsNotEmpty, IsUUID } from 'class-validator';
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { DomainEntity, Repository } from '../common/in-memory.repository';
 import { RepositoryFactory } from '../common/persistence.module';
@@ -91,6 +91,10 @@ export class SubmissionsService {
 
   async regrade(id: string): Promise<GradingRun> {
     const submission = await this.get(id);
+    const last = await this.runs.lastForSubmission(id);
+    if (last && (last.status === 'queued' || last.status === 'running')) {
+      throw new ConflictException(`Grading run ${last.id} is still ${last.status}`);
+    }
     const assignment = await this.assignments.get(submission.assignmentId);
     return this.grading.enqueue({ submissionId: id, assignmentId: assignment.id, requirements: assignment.requirements });
   }

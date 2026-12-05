@@ -45,9 +45,9 @@ export class GradingRunsService {
     return (await this.findBySubmission(submissionId)).at(-1);
   }
 
-  async markRunning(id: string): Promise<GradingRun> {
-    const run = await this.get(id);
-    return this.repo.update(id, { status: 'running', attempts: run.attempts + 1, error: null as unknown as undefined });
+  /** `attempt` comes from BullMQ (attemptsMade + 1), so stalled re-runs do not skew the count. */
+  markRunning(id: string, attempt: number): Promise<GradingRun> {
+    return this.repo.update(id, { status: 'running', attempts: attempt, error: null as unknown as undefined });
   }
 
   complete(id: string, result: GradingResult, runtimeMs: number): Promise<GradingRun> {
