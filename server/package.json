@@ -5,7 +5,8 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.build.json",
-    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
     "postinstall": "prisma generate",
     "start": "node dist/main.js",
     "start:dev": "ts-node src/main.ts",
