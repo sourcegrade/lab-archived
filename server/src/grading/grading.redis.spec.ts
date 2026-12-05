@@ -8,7 +8,7 @@ import { CoursesService } from '../courses/courses.service';
 import { TermsService } from '../terms/terms.service';
 import { UsersService } from '../users/users.service';
 
-/** Full stack against a real Redis; runs only when REDIS_HOST is set (e.g. docker compose -f docker-compose.dev.yml up redis). */
+/** Full stack against a real Redis; runs only when REDIS_HOST is set. With DATABASE_URL it also uses Postgres via Prisma. */
 const describeRedis = process.env.REDIS_HOST ? describe : describe.skip;
 
 describeRedis('grading through BullMQ + Redis', () => {
