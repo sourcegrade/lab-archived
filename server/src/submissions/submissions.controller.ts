@@ -20,13 +20,13 @@ export class SubmissionsController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return { ...this.submissions.get(id), lastGradingRun: this.runs.lastForSubmission(id) ?? null };
+  async get(@Param('id') id: string) {
+    return { ...(await this.submissions.get(id)), lastGradingRun: this.runs.lastForSubmission(id) ?? null };
   }
 
   @Get(':id/grading-runs')
-  gradingRuns(@Param('id') id: string) {
-    this.submissions.get(id);
+  async gradingRuns(@Param('id') id: string) {
+    await this.submissions.get(id);
     return this.runs.findBySubmission(id);
   }
 

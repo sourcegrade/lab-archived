@@ -1,7 +1,8 @@
 import { IsBase64, IsNotEmpty, IsUUID } from 'class-validator';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { AssignmentsService } from '../assignments/assignments.service';
-import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
+import { DomainEntity, Repository } from '../common/in-memory.repository';
+import { RepositoryFactory } from '../common/persistence.module';
 import { GradingRun, GradingRunsService } from '../grading/grading-runs.service';
 import { GradingService } from '../grading/grading.service';
 import { UsersService } from '../users/users.service';
@@ -11,7 +12,10 @@ export interface Submission extends DomainEntity {
   submitterId: string;
   uploaded: Date;
   size: number;
+  content?: Buffer;
 }
+
+const withoutContent = ({ content, ...rest }: Submission): Submission => rest;
 
 export class CreateSubmissionDto {
   @IsUUID()
@@ -30,30 +34,32 @@ export type SubmissionStatus = 'ALL' | 'PENDING_GRADE' | 'GRADED';
 
 @Injectable()
 export class SubmissionsService {
-  private readonly repo = new InMemoryRepository<Submission>();
-  private readonly contents = new Map<string, Buffer>();
+  private readonly repo: Repository<Submission>;
 
   constructor(
+    repositories: RepositoryFactory,
     private readonly assignments: AssignmentsService,
     private readonly users: UsersService,
     private readonly grading: GradingService,
     private readonly runs: GradingRunsService,
-  ) {}
+  ) {
+    this.repo = repositories.create<Submission>('submission');
+  }
 
   /** Stores the submission and queues a grading run for it. */
   async create(dto: CreateSubmissionDto, now = new Date()): Promise<{ submission: Submission; gradingRun: GradingRun }> {
-    const assignment = this.assignments.get(dto.assignmentId);
-    this.users.get(dto.submitterId);
+    const assignment = await this.assignments.get(dto.assignmentId);
+    await this.users.get(dto.submitterId);
     if (now > assignment.submissionDeadlineUtc) throw new ForbiddenException('Submission deadline has passed');
     const bytes = Buffer.from(dto.contentBase64 ?? '', 'base64');
     if (bytes.length === 0) throw new BadRequestException('Empty submission');
-    const submission = this.repo.create({
+    const submission = withoutContent(await this.repo.create({
       assignmentId: assignment.id,
       submitterId: dto.submitterId,
       uploaded: now,
       size: bytes.length,
-    });
-    this.contents.set(submission.id, bytes);
+      content: bytes,
+    }));
     const gradingRun = await this.grading.enqueue({
       submissionId: submission.id,
       assignmentId: assignment.id,
@@ -62,17 +68,17 @@ export class SubmissionsService {
     return { submission, gradingRun };
   }
 
-  get(id: string): Submission {
-    return this.repo.getById(id, 'Submission');
+  async get(id: string): Promise<Submission> {
+    return withoutContent(await this.repo.getById(id, 'Submission'));
   }
 
-  content(id: string): Buffer | undefined {
-    return this.contents.get(id);
+  async content(id: string): Promise<Buffer | undefined> {
+    return (await this.repo.findById(id))?.content;
   }
 
-  findByAssignment(assignmentId: string, status: SubmissionStatus = 'ALL'): Submission[] {
-    return this.repo
-      .findAll((s) => s.assignmentId === assignmentId)
+  async findByAssignment(assignmentId: string, status: SubmissionStatus = 'ALL'): Promise<Submission[]> {
+    return (await this.repo.findAll({ assignmentId }))
+      .map(withoutContent)
       .filter((s) => {
         if (status === 'ALL') return true;
         const graded = this.runs.lastForSubmission(s.id)?.status === 'graded';
@@ -80,13 +86,13 @@ export class SubmissionsService {
       });
   }
 
-  findByUserAndAssignment(userId: string, assignmentId: string): Submission[] {
-    return this.repo.findAll((s) => s.submitterId === userId && s.assignmentId === assignmentId);
+  async findByUserAndAssignment(userId: string, assignmentId: string): Promise<Submission[]> {
+    return (await this.repo.findAll({ submitterId: userId, assignmentId })).map(withoutContent);
   }
 
   async regrade(id: string): Promise<GradingRun> {
-    const submission = this.get(id);
-    const assignment = this.assignments.get(submission.assignmentId);
+    const submission = await this.get(id);
+    const assignment = await this.assignments.get(submission.assignmentId);
     return this.grading.enqueue({ submissionId: id, assignmentId: assignment.id, requirements: assignment.requirements });
   }
 }

@@ -8,6 +8,7 @@ import { CoursesService } from '../courses/courses.service';
 import { GRADING_QUEUE } from '../grading/grading.constants';
 import { GradingProcessor } from '../grading/grading.processor';
 import { SubmissionsModule } from './submissions.module';
+import { PersistenceModule } from '../common/persistence.module';
 import { TermsService } from '../terms/terms.service';
 import { UsersService } from '../users/users.service';
 
@@ -27,7 +28,7 @@ describe('Submissions + grading queue (HTTP)', () => {
       }),
       getJobCounts: jest.fn(async () => ({ waiting: added.length })),
     };
-    const moduleRef = await Test.createTestingModule({ imports: [SubmissionsModule] })
+    const moduleRef = await Test.createTestingModule({ imports: [PersistenceModule, SubmissionsModule] })
       .overrideProvider(getQueueToken(GRADING_QUEUE))
       .useValue(fakeQueue)
       .overrideProvider(GradingProcessor)
@@ -45,10 +46,10 @@ describe('Submissions + grading queue (HTTP)', () => {
     const terms = app.get(TermsService);
     const courses = app.get(CoursesService);
     const assignments = app.get(AssignmentsService);
-    const user = users.create({ email: 's@example.org', username: 'student' });
-    const term = terms.create({ name: 'WS24', start: '2024-10-01T00:00:00Z' });
-    const course = courses.create({ ownerId: user.id, termId: term.id, name: 'FOP' });
-    const assignment = assignments.create({
+    const user = await users.create({ email: 's@example.org', username: 'student' });
+    const term = await terms.create({ name: 'WS24', start: '2024-10-01T00:00:00Z' });
+    const course = await courses.create({ ownerId: user.id, termId: term.id, name: 'FOP' });
+    const assignment = await assignments.create({
       courseId: course.id,
       name: 'H01',
       submissionDeadlineUtc: '2999-01-01T00:00:00Z',
@@ -88,10 +89,10 @@ describe('Submissions + grading queue (HTTP)', () => {
 
   it('rejects submissions after the deadline', async () => {
     const users = app.get(UsersService);
-    const user = users.create({ email: 'late@example.org', username: 'late' });
-    const term = app.get(TermsService).create({ name: 'SS24', start: '2024-04-01T00:00:00Z' });
-    const course = app.get(CoursesService).create({ ownerId: user.id, termId: term.id, name: 'AuD' });
-    const assignment = app.get(AssignmentsService).create({
+    const user = await users.create({ email: 'late@example.org', username: 'late' });
+    const term = await app.get(TermsService).create({ name: 'SS24', start: '2024-04-01T00:00:00Z' });
+    const course = await app.get(CoursesService).create({ ownerId: user.id, termId: term.id, name: 'AuD' });
+    const assignment = await app.get(AssignmentsService).create({
       courseId: course.id,
       name: 'H02',
       submissionDeadlineUtc: '2000-01-01T00:00:00Z',

@@ -1,6 +1,7 @@
 import { IsISO8601, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
+import { DomainEntity, Repository } from '../common/in-memory.repository';
+import { RepositoryFactory } from '../common/persistence.module';
 
 export interface Term extends DomainEntity {
   name: string;
@@ -23,9 +24,13 @@ export class CreateTermDto {
 
 @Injectable()
 export class TermsService {
-  private readonly repo = new InMemoryRepository<Term>();
+  private readonly repo: Repository<Term>;
 
-  create(dto: CreateTermDto): Term {
+  constructor(repositories: RepositoryFactory) {
+    this.repo = repositories.create<Term>('term');
+  }
+
+  create(dto: CreateTermDto): Promise<Term> {
     const start = new Date(dto.start);
     const end = dto.end ? new Date(dto.end) : undefined;
     if (isNaN(start.getTime()) || (end && isNaN(end.getTime()))) throw new BadRequestException('Invalid date');
@@ -33,16 +38,17 @@ export class TermsService {
     return this.repo.create({ name: dto.name, start, end });
   }
 
-  get(id: string): Term {
+  get(id: string): Promise<Term> {
     return this.repo.getById(id, 'Term');
   }
 
   /** Port of Term.Matcher: "All", "Current", a name or an id. */
-  match(matcher: string, now = new Date()): Term[] {
+  async match(matcher: string, now = new Date()): Promise<Term[]> {
     if (matcher === 'All') return this.repo.findAll();
-    if (matcher === 'Current') return this.repo.findAll((t) => t.start <= now && (!t.end || now < t.end));
-    const byId = this.repo.findById(matcher);
+    if (matcher === 'Current') return (await this.repo.findAll()).filter((t) => t.start <= now && (!t.end || now < t.end));
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(matcher);
+    const byId = isUuid ? await this.repo.findById(matcher) : undefined;
     if (byId) return [byId];
-    return this.repo.findAll((t) => t.name === matcher);
+    return this.repo.findAll({ name: matcher });
   }
 }

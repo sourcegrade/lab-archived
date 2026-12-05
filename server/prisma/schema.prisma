@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(uuid()) @db.Uuid
+  createdUtc  DateTime     @default(now())
+  email       String       @unique
+  username    String       @unique
+  displayname String
+  courses     Course[]
+  submissions Submission[]
+}
+
+model Term {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdUtc DateTime  @default(now())
+  name       String
+  start      DateTime
+  end        DateTime?
+  courses    Course[]
+}
+
+model Course {
+  id          String       @id @default(uuid()) @db.Uuid
+  createdUtc  DateTime     @default(now())
+  ownerId     String       @db.Uuid
+  owner       User         @relation(fields: [ownerId], references: [id])
+  termId      String       @db.Uuid
+  term        Term         @relation(fields: [termId], references: [id])
+  name        String       @unique
+  description String       @default("")
+  assignments Assignment[]
+}
+
+model Assignment {
+  id                    String       @id @default(uuid()) @db.Uuid
+  createdUtc            DateTime     @default(now())
+  courseId              String       @db.Uuid
+  course                Course       @relation(fields: [courseId], references: [id])
+  name                  String
+  description           String       @default("")
+  submissionDeadlineUtc DateTime
+  requirements          String[]
+  submissions           Submission[]
+}
+
+model Submission {
+  id           String     @id @default(uuid()) @db.Uuid
+  createdUtc   DateTime   @default(now())
+  assignmentId String     @db.Uuid
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  submitterId  String     @db.Uuid
+  submitter    User       @relation(fields: [submitterId], references: [id])
+  uploaded     DateTime
+  size         Int
+  content      Bytes
+}

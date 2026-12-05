@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
+import { NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { DomainEntity } from '../common/in-memory.repository';
 
 export type GradingRunStatus = 'queued' | 'running' | 'graded' | 'failed';
 
@@ -22,18 +24,27 @@ export interface GradingRun extends DomainEntity, Partial<GradingResult> {
 
 @Injectable()
 export class GradingRunsService {
-  private readonly repo = new InMemoryRepository<GradingRun>();
+  // Grading runs are still kept in memory of the process (see PR: not yet persisted).
+  private readonly items = new Map<string, GradingRun>();
+  private readonly repo = {
+    update: (id: string, patch: Partial<GradingRun>) => Object.assign(this.get(id), patch),
+  };
 
   createQueued(submissionId: string): GradingRun {
-    return this.repo.create({ submissionId, status: 'queued', attempts: 0 });
+    const run: GradingRun = { id: randomUUID(), createdUtc: new Date(), submissionId, status: 'queued', attempts: 0 };
+    this.items.set(run.id, run);
+    return run;
   }
 
   get(id: string): GradingRun {
-    return this.repo.getById(id, 'GradingRun');
+    const run = this.items.get(id);
+    if (!run) throw new NotFoundException(`GradingRun ${id} not found`);
+    return run;
   }
 
   findBySubmission(submissionId: string): GradingRun[] {
-    return this.repo.findAll((r) => r.submissionId === submissionId).sort((a, b) => +a.createdUtc - +b.createdUtc);
+    return [...this.items.values()]
+      .filter((r) => r.submissionId === submissionId).sort((a, b) => +a.createdUtc - +b.createdUtc);
   }
 
   lastForSubmission(submissionId: string): GradingRun | undefined {

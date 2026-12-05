@@ -1,6 +1,7 @@
 import { IsArray, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
+import { DomainEntity, Repository } from '../common/in-memory.repository';
+import { RepositoryFactory } from '../common/persistence.module';
 import { CoursesService } from '../courses/courses.service';
 
 export interface Assignment extends DomainEntity {
@@ -35,12 +36,17 @@ export class CreateAssignmentDto {
 
 @Injectable()
 export class AssignmentsService {
-  private readonly repo = new InMemoryRepository<Assignment>();
+  private readonly repo: Repository<Assignment>;
 
-  constructor(private readonly courses: CoursesService) {}
+  constructor(
+    repositories: RepositoryFactory,
+    private readonly courses: CoursesService,
+  ) {
+    this.repo = repositories.create<Assignment>('assignment');
+  }
 
-  create(dto: CreateAssignmentDto): Assignment {
-    this.courses.get(dto.courseId);
+  async create(dto: CreateAssignmentDto): Promise<Assignment> {
+    await this.courses.get(dto.courseId);
     const deadline = new Date(dto.submissionDeadlineUtc);
     if (isNaN(deadline.getTime())) throw new BadRequestException('Invalid submissionDeadlineUtc');
     return this.repo.create({
@@ -52,15 +58,15 @@ export class AssignmentsService {
     });
   }
 
-  get(id: string): Assignment {
+  get(id: string): Promise<Assignment> {
     return this.repo.getById(id, 'Assignment');
   }
 
-  findAllByCourse(courseId: string): Assignment[] {
-    return this.repo.findAll((a) => a.courseId === courseId);
+  findAllByCourse(courseId: string): Promise<Assignment[]> {
+    return this.repo.findAll({ courseId });
   }
 
-  findAllByName(partial: string): Assignment[] {
-    return this.repo.findAll((a) => a.name.includes(partial));
+  async findAllByName(partial: string): Promise<Assignment[]> {
+    return (await this.repo.findAll()).filter((a) => a.name.includes(partial));
   }
 }

@@ -6,41 +6,53 @@ export interface DomainEntity {
   createdUtc: Date;
 }
 
+export type CreateData<T extends DomainEntity> = Omit<T, 'id' | 'createdUtc'>;
+
 /**
- * Minimal repository mirroring the Kotlin `Repository`/`MutableRepository` contracts
- * (findById, findAll, create, delete). In-memory for now; a Prisma/Postgres
- * implementation can replace it behind the same interface.
+ * Async repository mirroring the Kotlin `Repository`/`MutableRepository` contracts.
+ * Implemented in memory (tests, no DATABASE_URL) and with Prisma/Postgres.
  */
-export class InMemoryRepository<T extends DomainEntity> {
+export interface Repository<T extends DomainEntity> {
+  create(data: CreateData<T>): Promise<T>;
+  findById(id: string): Promise<T | undefined>;
+  getById(id: string, what?: string): Promise<T>;
+  /** Equality filter on top-level fields. */
+  findAll(where?: Partial<T>): Promise<T[]>;
+  update(id: string, patch: Partial<T>): Promise<T>;
+  delete(id: string): Promise<boolean>;
+}
+
+export class InMemoryRepository<T extends DomainEntity> implements Repository<T> {
   protected readonly items = new Map<string, T>();
 
-  create(data: Omit<T, 'id' | 'createdUtc'>): T {
+  async create(data: CreateData<T>): Promise<T> {
     const entity = { ...data, id: randomUUID(), createdUtc: new Date() } as T;
     this.items.set(entity.id, entity);
     return entity;
   }
 
-  findById(id: string): T | undefined {
+  async findById(id: string): Promise<T | undefined> {
     return this.items.get(id);
   }
 
-  getById(id: string, what = 'Entity'): T {
+  async getById(id: string, what = 'Entity'): Promise<T> {
     const entity = this.items.get(id);
     if (!entity) throw new NotFoundException(`${what} ${id} not found`);
     return entity;
   }
 
-  findAll(predicate: (item: T) => boolean = () => true): T[] {
-    return [...this.items.values()].filter(predicate);
+  async findAll(where: Partial<T> = {}): Promise<T[]> {
+    const entries = Object.entries(where) as [keyof T, unknown][];
+    return [...this.items.values()].filter((item) => entries.every(([k, v]) => item[k] === v));
   }
 
-  update(id: string, patch: Partial<T>): T {
-    const entity = this.getById(id);
+  async update(id: string, patch: Partial<T>): Promise<T> {
+    const entity = await this.getById(id);
     Object.assign(entity, patch);
     return entity;
   }
 
-  delete(id: string): boolean {
+  async delete(id: string): Promise<boolean> {
     return this.items.delete(id);
   }
 }

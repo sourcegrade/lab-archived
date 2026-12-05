@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { AssignmentsModule } from './assignments/assignments.module';
+import { PersistenceModule } from './common/persistence.module';
 import { CoursesModule } from './courses/courses.module';
 import { GradingModule } from './grading/grading.module';
 import { SubmissionsModule } from './submissions/submissions.module';
@@ -16,6 +17,7 @@ import { UsersModule } from './users/users.module';
         password: process.env.REDIS_PASSWORD || undefined,
       },
     }),
+    PersistenceModule,
     UsersModule,
     TermsModule,
     CoursesModule,

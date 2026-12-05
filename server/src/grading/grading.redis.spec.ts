@@ -24,10 +24,10 @@ describeRedis('grading through BullMQ + Redis', () => {
   afterAll(() => app.close());
 
   it('grades a submission asynchronously', async () => {
-    const user = app.get(UsersService).create({ email: 'r@example.org', username: `redis-${Date.now()}` });
-    const term = app.get(TermsService).create({ name: 'WS', start: '2024-10-01T00:00:00Z' });
-    const course = app.get(CoursesService).create({ ownerId: user.id, termId: term.id, name: `C-${Date.now()}` });
-    const assignment = app.get(AssignmentsService).create({
+    const user = await app.get(UsersService).create({ email: 'r@example.org', username: `redis-${Date.now()}` });
+    const term = await app.get(TermsService).create({ name: 'WS', start: '2024-10-01T00:00:00Z' });
+    const course = await app.get(CoursesService).create({ ownerId: user.id, termId: term.id, name: `C-${Date.now()}` });
+    const assignment = await app.get(AssignmentsService).create({
       courseId: course.id,
       name: 'H01',
       submissionDeadlineUtc: '2999-01-01T00:00:00Z',

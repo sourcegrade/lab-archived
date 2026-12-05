@@ -1,6 +1,7 @@
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ConflictException, Injectable } from '@nestjs/common';
-import { DomainEntity, InMemoryRepository } from '../common/in-memory.repository';
+import { DomainEntity, Repository } from '../common/in-memory.repository';
+import { RepositoryFactory } from '../common/persistence.module';
 import { TermsService } from '../terms/terms.service';
 import { UsersService } from '../users/users.service';
 
@@ -29,29 +30,32 @@ export class CreateCourseDto {
 
 @Injectable()
 export class CoursesService {
-  private readonly repo = new InMemoryRepository<Course>();
+  private readonly repo: Repository<Course>;
 
   constructor(
+    repositories: RepositoryFactory,
     private readonly users: UsersService,
     private readonly terms: TermsService,
-  ) {}
+  ) {
+    this.repo = repositories.create<Course>('course');
+  }
 
-  create(dto: CreateCourseDto): Course {
-    this.users.get(dto.ownerId);
-    this.terms.get(dto.termId);
-    if (this.findByName(dto.name)) throw new ConflictException(`Course ${dto.name} exists`);
+  async create(dto: CreateCourseDto): Promise<Course> {
+    await this.users.get(dto.ownerId);
+    await this.terms.get(dto.termId);
+    if (await this.findByName(dto.name)) throw new ConflictException(`Course ${dto.name} exists`);
     return this.repo.create({ ownerId: dto.ownerId, termId: dto.termId, name: dto.name, description: dto.description ?? '' });
   }
 
-  get(id: string): Course {
+  get(id: string): Promise<Course> {
     return this.repo.getById(id, 'Course');
   }
 
-  findByName(name: string): Course | undefined {
-    return this.repo.findAll((c) => c.name === name)[0];
+  async findByName(name: string): Promise<Course | undefined> {
+    return (await this.repo.findAll({ name }))[0];
   }
 
-  findAll(termId?: string): Course[] {
-    return this.repo.findAll((c) => !termId || c.termId === termId);
+  findAll(termId?: string): Promise<Course[]> {
+    return this.repo.findAll(termId ? { termId } : {});
   }
 }
