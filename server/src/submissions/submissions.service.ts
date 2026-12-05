@@ -44,6 +44,12 @@ export class SubmissionsService {
     private readonly runs: GradingRunsService,
   ) {
     this.repo = repositories.create<Submission>('submission');
+    this.grading.resolveJobData = async (submissionId) => {
+      const submission = await this.repo.findById(submissionId);
+      if (!submission) return undefined;
+      const assignment = await this.assignments.get(submission.assignmentId);
+      return { assignmentId: assignment.id, requirements: assignment.requirements };
+    };
   }
 
   /** Stores the submission and queues a grading run for it. */

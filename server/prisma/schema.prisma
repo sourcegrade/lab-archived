@@ -69,6 +69,7 @@ model GradingRun {
   submissionId      String     @db.Uuid
   submission        Submission @relation(fields: [submissionId], references: [id])
   status            String
+  jobId             String?
   attempts          Int        @default(0)
   runtimeMs         Int?
   error             String?

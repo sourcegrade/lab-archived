@@ -27,6 +27,7 @@ describe('Submissions + grading queue (HTTP)', () => {
         return { id: opts.jobId };
       }),
       getJobCounts: jest.fn(async () => ({ waiting: added.length })),
+      getJob: jest.fn(async () => undefined),
     };
     const moduleRef = await Test.createTestingModule({ imports: [PersistenceModule, SubmissionsModule] })
       .overrideProvider(getQueueToken(GRADING_QUEUE))
@@ -66,7 +67,7 @@ describe('Submissions + grading queue (HTTP)', () => {
     expect(added[0]).toMatchObject({
       name: 'grade-submission',
       data: { submissionId: res.body.submission.id, requirements: ['gradle', 'jdk21'] },
-      opts: { jobId: res.body.gradingRun.id, attempts: 3 },
+      opts: { jobId: `grade-${res.body.submission.id}-1`, attempts: 3 },
     });
 
     const runs = await request(app.getHttpServer()).get(`/submissions/${res.body.submission.id}/grading-runs`).expect(200);

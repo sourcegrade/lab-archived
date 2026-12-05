@@ -16,6 +16,8 @@ export interface GradingResult {
 export interface GradingRun extends DomainEntity, Partial<GradingResult> {
   submissionId: string;
   status: GradingRunStatus;
+  /** Deterministic BullMQ job id: grade-<submissionId>-<sequence>. */
+  jobId?: string;
   attempts: number;
   runtimeMs?: number;
   error?: string;
@@ -29,8 +31,13 @@ export class GradingRunsService {
     this.repo = repositories.create<GradingRun>('gradingRun');
   }
 
-  createQueued(submissionId: string): Promise<GradingRun> {
-    return this.repo.create({ submissionId, status: 'queued', attempts: 0 });
+  async createQueued(submissionId: string): Promise<GradingRun> {
+    const sequence = (await this.findBySubmission(submissionId)).length + 1;
+    return this.repo.create({ submissionId, status: 'queued', attempts: 0, jobId: `grade-${submissionId}-${sequence}` });
+  }
+
+  findQueued(): Promise<GradingRun[]> {
+    return this.repo.findAll({ status: 'queued' });
   }
 
   get(id: string): Promise<GradingRun> {
